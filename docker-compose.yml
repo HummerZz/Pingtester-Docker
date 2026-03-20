@@ -1,0 +1,56 @@
+services:
+  monitor:
+    build: .
+    container_name: auto-network-monitor
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      APP_NAME: auto-network-monitor
+      POSTGRES_DSN: postgresql://monitor:monitor@postgres:5432/network_monitor
+
+      PING_COUNT: "20"
+      INTERVAL_SECONDS: "900"
+      PING_TIMEOUT_MS: "1000"
+
+      AUTO_DISCOVER_LOCAL: "true"
+      DISCOVERY_NETWORKS: "${DISCOVERY_NETWORKS:-}"
+      DISCOVERY_CONCURRENCY: "64"
+      DISCOVERY_LIMIT: "254"
+      DISCOVERY_PING_TIMEOUT_MS: "700"
+
+      EXTERNAL_TARGETS: "8.8.8.8,1.1.1.1"
+      BLOCKED_TARGETS: ""
+
+      NOTIFY_ON_POLICY_CHANGE: "true"
+      NOTIFY_ON_PACKET_LOSS: "true"
+      PACKET_LOSS_ALERT_THRESHOLD: "20"
+      SLACK_WEBHOOK_URL: "${SLACK_WEBHOOK_URL:-}"
+    ports:
+      - "8000:8000"
+    networks:
+      - app_net
+      - shared_services
+
+  postgres:
+    image: postgres:17
+    container_name: auto-network-monitor-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: network_monitor
+      POSTGRES_USER: monitor
+      POSTGRES_PASSWORD: monitor
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app_net
+      - shared_services
+
+volumes:
+  postgres_data:
+
+networks:
+  app_net:
+  shared_services:
+    external: true
+    name: ${SHARED_NETWORK:-shared_services}
